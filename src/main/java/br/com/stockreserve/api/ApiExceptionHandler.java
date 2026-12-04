@@ -27,5 +27,17 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Formato inválido. Confira os tipos, campos e valores enviados.");
     }
 
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ProblemDetail integridade(Exception e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Dados em conflito: confira e-mail, SKU, referências e movimentações já registradas.");
+    }
+
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    public ProblemDetail concorrencia(Exception e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Outro usuário está alterando estes dados. Atualize e tente novamente.");
+    }
+
     public record CampoInvalido(String campo, String mensagem) {}
 }

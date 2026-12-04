@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.*;
-import static br.com.stockreserve.repository.DadosLoja.Registro.*;
 import static br.com.stockreserve.service.RegraNegocioException.*;
 
 @Service
@@ -27,9 +26,8 @@ public class LojaService {
             String email = input.email().strip().toLowerCase(Locale.ROOT);
             if (dados.clientes().stream().anyMatch(c -> c.email().equals(email)))
                 throw conflito("Já existe um cliente com este e-mail.");
-            var cliente = new Cliente(dados.proximoId(CLIENTE), input.nome().strip(), email);
-            dados.salvar(cliente);
-            return cliente;
+            var cliente = new Cliente(0, input.nome().strip(), email);
+            return dados.salvar(cliente);
         });
     }
 
@@ -41,11 +39,11 @@ public class LojaService {
     public Pedido pedido(long id) { return dados.pedido(id).orElseThrow(() -> naoEncontrado("Pedido")); }
 
     public Produto criarProduto(ProdutoInput input) {
-        return transacao.executar(() -> salvarProduto(dados.proximoId(PRODUTO), input));
+        return transacao.executar(() -> salvarProduto(0, input));
     }
 
     public Produto atualizarProduto(long id, ProdutoInput input) {
-        return transacao.executar(() -> { produto(id); return salvarProduto(id, input); });
+        return transacao.executar(() -> { dados.bloquearProdutos(List.of(id)); produto(id); return salvarProduto(id, input); });
     }
 
     private Produto salvarProduto(long id, ProdutoInput input) {
@@ -56,18 +54,17 @@ public class LojaService {
             throw conflito("Já existe um produto com este SKU.");
         var produto = new Produto(id, sku, input.nome().strip(), input.descricao(),
                 input.precoAtual().setScale(2, RoundingMode.UNNECESSARY));
-        dados.salvar(produto);
-        return produto;
+        return dados.salvar(produto);
     }
 
     public MovimentacaoEstoque registrarEntrada(EntradaInput input, long usuarioId) {
         return transacao.executar(() -> {
+            dados.bloquearProdutos(List.of(input.produtoId()));
             produto(input.produtoId());
             validarUsuario(usuarioId);
-            var movimento = new MovimentacaoEstoque(dados.proximoId(MOVIMENTACAO), input.produtoId(),
+            var movimento = new MovimentacaoEstoque(0, input.produtoId(),
                     null, usuarioId, TipoMovimentacao.ENTRADA, input.quantidade(), clock.instant());
-            dados.salvar(movimento);
-            return movimento;
+            return dados.salvar(movimento);
         });
     }
 
@@ -98,6 +95,7 @@ public class LojaService {
     public Pedido criarPedido(PedidoInput input) {
         return transacao.executar(() -> {
             cliente(input.clienteId());
+            dados.bloquearProdutos(input.itens().stream().map(ItemInput::produtoId).toList());
             Set<Long> produtos = new HashSet<>();
             List<ItemPedido> itens = new ArrayList<>();
             for (var item : input.itens()) {
@@ -108,9 +106,8 @@ public class LojaService {
                     throw conflito("Estoque insuficiente para o produto " + produto.id() + ".");
                 itens.add(new ItemPedido(produto.id(), item.quantidade(), produto.precoAtual()));
             }
-            var pedido = new Pedido(dados.proximoId(PEDIDO), input.clienteId(), clock.instant(), StatusPedido.PENDENTE, itens);
-            dados.salvar(pedido);
-            return pedido;
+            var pedido = new Pedido(0, input.clienteId(), clock.instant(), StatusPedido.PENDENTE, itens);
+            return dados.salvar(pedido);
         });
     }
 
@@ -119,26 +116,25 @@ public class LojaService {
             var pedido = pedidoPendente(id);
             validarUsuario(usuarioId);
             for (var item : pedido.itens()) {
-                var movimento = new MovimentacaoEstoque(dados.proximoId(MOVIMENTACAO), item.produtoId(), id,
+                var movimento = new MovimentacaoEstoque(0, item.produtoId(), id,
                         usuarioId, TipoMovimentacao.SAIDA, item.quantidade(), clock.instant());
                 dados.salvar(movimento);
             }
             var confirmado = pedido.comStatus(StatusPedido.CONFIRMADO);
-            dados.salvar(confirmado);
-            return confirmado;
+            return dados.salvar(confirmado);
         });
     }
 
     public Pedido cancelarPedido(long id) {
         return transacao.executar(() -> {
             var cancelado = pedidoPendente(id).comStatus(StatusPedido.CANCELADO);
-            dados.salvar(cancelado);
-            return cancelado;
+            return dados.salvar(cancelado);
         });
     }
 
     private Pedido pedidoPendente(long id) {
-        var pedido = pedido(id);
+        var pedido = dados.pedidoParaAtualizar(id).orElseThrow(() -> naoEncontrado("Pedido"));
+        dados.bloquearProdutos(pedido.itens().stream().map(ItemPedido::produtoId).toList());
         if (pedido.status() != StatusPedido.PENDENTE)
             throw conflito("Somente pedidos PENDENTES podem ser confirmados ou cancelados.");
         return pedido;

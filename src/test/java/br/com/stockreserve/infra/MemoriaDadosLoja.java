@@ -3,17 +3,16 @@ package br.com.stockreserve.infra;
 import br.com.stockreserve.domain.*;
 import br.com.stockreserve.repository.DadosLoja;
 import br.com.stockreserve.repository.UnidadeTrabalho;
-import org.springframework.stereotype.Repository;
 import java.util.*;
 import java.util.function.Supplier;
 
-@Repository
 public class MemoriaDadosLoja implements DadosLoja, UnidadeTrabalho {
     private Map<Long, Cliente> clientes = new TreeMap<>();
     private Map<Long, Produto> produtos = new TreeMap<>();
     private Map<Long, Pedido> pedidos = new TreeMap<>();
     private Map<Long, MovimentacaoEstoque> movimentacoes = new TreeMap<>();
     private Map<Long, Usuario> usuarios = new TreeMap<>();
+    private enum Registro { CLIENTE, PRODUTO, PEDIDO, MOVIMENTACAO, USUARIO }
     private final Map<Registro, Long> sequencias = new EnumMap<>(Registro.class);
 
     @Override
@@ -40,12 +39,24 @@ public class MemoriaDadosLoja implements DadosLoja, UnidadeTrabalho {
         }
     }
 
-    @Override public synchronized long proximoId(Registro registro) { return sequencias.merge(registro, 1L, Long::sum); }
-    @Override public synchronized void salvar(Cliente c) { clientes.put(c.id(), c); }
-    @Override public synchronized void salvar(Produto p) { produtos.put(p.id(), p); }
-    @Override public synchronized void salvar(Pedido p) { pedidos.put(p.id(), p); }
-    @Override public synchronized void salvar(MovimentacaoEstoque m) { movimentacoes.put(m.id(), m); }
-    @Override public synchronized void salvar(Usuario u) { usuarios.put(u.id(), u); }
+    private long id(long atual, Registro tipo) { return atual == 0 ? sequencias.merge(tipo, 1L, Long::sum) : atual; }
+    @Override public void bloquearProdutos(Collection<Long> ids) {}
+    @Override public Optional<Pedido> pedidoParaAtualizar(long id) { return pedido(id); }
+    @Override public synchronized Cliente salvar(Cliente c) {
+        c = new Cliente(id(c.id(), Registro.CLIENTE), c.nome(), c.email()); clientes.put(c.id(), c); return c;
+    }
+    @Override public synchronized Produto salvar(Produto p) {
+        p = new Produto(id(p.id(), Registro.PRODUTO), p.sku(), p.nome(), p.descricao(), p.precoAtual()); produtos.put(p.id(), p); return p;
+    }
+    @Override public synchronized Pedido salvar(Pedido p) {
+        p = new Pedido(id(p.id(), Registro.PEDIDO), p.clienteId(), p.dataCriacao(), p.status(), p.itens()); pedidos.put(p.id(), p); return p;
+    }
+    @Override public synchronized MovimentacaoEstoque salvar(MovimentacaoEstoque m) {
+        m = new MovimentacaoEstoque(id(m.id(), Registro.MOVIMENTACAO), m.produtoId(), m.pedidoId(), m.usuarioId(), m.tipo(), m.quantidade(), m.dataMovimentacao()); movimentacoes.put(m.id(), m); return m;
+    }
+    @Override public synchronized Usuario salvar(Usuario u) {
+        u = new Usuario(id(u.id(), Registro.USUARIO), u.nome(), u.email(), u.senhaHash(), u.perfil()); usuarios.put(u.id(), u); return u;
+    }
     @Override public synchronized Optional<Cliente> cliente(long id) { return Optional.ofNullable(clientes.get(id)); }
     @Override public synchronized Optional<Produto> produto(long id) { return Optional.ofNullable(produtos.get(id)); }
     @Override public synchronized Optional<Pedido> pedido(long id) { return Optional.ofNullable(pedidos.get(id)); }

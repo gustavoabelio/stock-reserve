@@ -22,7 +22,7 @@ public class AppConfig {
 
     @Bean
     ApplicationRunner administradorInicial(UsuarioService usuarios, AdminProperties config) {
-        return args -> usuarios.criar(new UsuarioInput(config.nome(), config.email(), config.senha(), Perfil.ADMIN));
+        return args -> usuarios.inicializarAdministrador(new UsuarioInput(config.nome(), config.email(), config.senha(), Perfil.ADMIN));
     }
 
     @ConfigurationProperties("app.auth")

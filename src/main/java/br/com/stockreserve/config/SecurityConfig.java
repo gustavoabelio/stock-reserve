@@ -30,7 +30,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/usuarios", "/api/usuarios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/produtos", "/api/estoque/entradas").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/produtos/**").hasRole("ADMIN")
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
+                        .anyRequest().denyAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> erro(mapper, res, 401, "Autenticação necessária ou token inválido."))
                         .accessDeniedHandler((req, res, ex) -> erro(mapper, res, 403, "Seu perfil não tem permissão para esta operação.")))

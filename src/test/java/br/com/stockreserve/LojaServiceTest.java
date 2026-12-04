@@ -12,14 +12,16 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
 class LojaServiceTest {
-    private MemoriaDadosLoja dados;
-    private LojaService loja;
-    private Cliente cliente;
-    private Produto produto;
+    protected br.com.stockreserve.repository.DadosLoja dados;
+    protected br.com.stockreserve.repository.UnidadeTrabalho transacao;
+    protected LojaService loja;
+    protected Cliente cliente;
+    protected Produto produto;
 
     @BeforeEach void preparar() {
-        dados = new MemoriaDadosLoja();
-        loja = new LojaService(dados, dados, Clock.systemUTC());
+        var memoria = new MemoriaDadosLoja();
+        dados = memoria; transacao = memoria;
+        loja = new LojaService(dados, transacao, Clock.systemUTC());
         dados.salvar(new Usuario(1, "Administrador", "admin@local.test", "hash", Perfil.ADMIN));
         cliente = loja.criarCliente(new ClienteInput("Cliente", "cliente@teste.com"));
         produto = loja.criarProduto(new ProdutoInput("SKU-1", "Teclado", null, new BigDecimal("100.00")));
@@ -107,11 +109,12 @@ class LojaServiceTest {
     }
 
     @Test void exclusaoMutuaTambemRestauraDadosQuandoOperacaoFalha() {
-        assertThatThrownBy(() -> dados.executar(() -> {
-            dados.salvar(new Cliente(999, "Não deve permanecer", "rollback@teste.com"));
+        var idCriado = new java.util.concurrent.atomic.AtomicLong();
+        assertThatThrownBy(() -> transacao.executar(() -> {
+            idCriado.set(dados.salvar(new Cliente(0, "Não deve permanecer", "rollback@teste.com")).id());
             throw new IllegalStateException("falha simulada");
         })).isInstanceOf(IllegalStateException.class);
-        assertThat(dados.cliente(999)).isEmpty();
+        assertThat(dados.cliente(idCriado.get())).isEmpty();
     }
 
     @Test void unicidadeIgnoraMaiusculasEmEmailESku() {

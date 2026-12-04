@@ -5,13 +5,13 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DadosLoja {
-    enum Registro { CLIENTE, PRODUTO, PEDIDO, MOVIMENTACAO, USUARIO }
-    long proximoId(Registro registro);
-    void salvar(Cliente cliente);
-    void salvar(Produto produto);
-    void salvar(Pedido pedido);
-    void salvar(MovimentacaoEstoque movimentacao);
-    void salvar(Usuario usuario);
+    Cliente salvar(Cliente cliente);
+    Produto salvar(Produto produto);
+    Pedido salvar(Pedido pedido);
+    MovimentacaoEstoque salvar(MovimentacaoEstoque movimentacao);
+    Usuario salvar(Usuario usuario);
+    void bloquearProdutos(java.util.Collection<Long> ids);
+    Optional<Pedido> pedidoParaAtualizar(long id);
     Optional<Cliente> cliente(long id);
     Optional<Produto> produto(long id);
     Optional<Pedido> pedido(long id);

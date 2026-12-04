@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(properties = "app.admin.senha=SenhaApenasDeTeste123")
 @AutoConfigureMockMvc
-class ApiIntegrationTest {
+class ApiIntegrationTest extends MySqlSupport {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     private String admin;
@@ -68,6 +68,23 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/produtos").header("Authorization", "Bearer " + operador)).andExpect(status().isOk());
         mvc.perform(json(post("/api/clientes"), Map.of("nome", "Cliente do operador", "email", UUID.randomUUID() + "@teste.com"))
                 .header("Authorization", "Bearer " + operador)).andExpect(status().isCreated());
+    }
+
+    @Test void operadorPodeCriarConfirmarECancelarPedidos() throws Exception {
+        long cliente = cliente(), produto = produto();
+        criar("/api/estoque/entradas", Map.of("produtoId", produto, "quantidade", 5));
+        String email = UUID.randomUUID() + "@teste.com";
+        criar("/api/usuarios", Map.of("nome", "Operador", "email", email, "senha", "SenhaOperador123", "perfil", "OPERADOR"));
+        admin = login(email, "SenhaOperador123");
+        long primeiro = criar("/api/pedidos", pedido(cliente, produto, 2)).get("id").asLong();
+        mvc.perform(post("/api/pedidos/" + primeiro + "/confirmar").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMADO"));
+        long segundo = criar("/api/pedidos", pedido(cliente, produto, 1)).get("id").asLong();
+        mvc.perform(post("/api/pedidos/" + segundo + "/cancelar").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELADO"));
+        mvc.perform(get("/api/estoque/" + produto).header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$.saldoFisico").value(3)).andExpect(jsonPath("$.reservado").value(0))
+                .andExpect(jsonPath("$.disponivel").value(3));
     }
 
     @Test void cicloCompletoPelaApi() throws Exception {

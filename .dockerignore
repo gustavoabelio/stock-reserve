@@ -1,0 +1,9 @@
+.git
+.env*
+**/node_modules
+**/dist
+target
+*.png
+*:Zone.Identifier
+**/test-results
+**/playwright-report

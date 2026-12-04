@@ -29,9 +29,18 @@ public class UsuarioService {
         String hash = encoder.encode(input.senha());
         return transacao.executar(() -> {
             if (dados.usuarioPorEmail(email).isPresent()) throw conflito("Já existe um usuário com este e-mail.");
-            var usuario = new Usuario(dados.proximoId(DadosLoja.Registro.USUARIO), input.nome().strip(), email, hash, input.perfil());
-            dados.salvar(usuario);
-            return usuario;
+            var usuario = new Usuario(0, input.nome().strip(), email, hash, input.perfil());
+            return dados.salvar(usuario);
+        });
+    }
+
+    public void inicializarAdministrador(UsuarioInput input) {
+        transacao.executar(() -> {
+            var existente = dados.usuarioPorEmail(input.email().strip().toLowerCase(Locale.ROOT));
+            if (existente.isEmpty()) criar(input);
+            else if (existente.get().perfil() != br.com.stockreserve.domain.Perfil.ADMIN)
+                throw new IllegalStateException("APP_ADMIN_EMAIL pertence a um OPERADOR. Informe o e-mail do administrador.");
+            return null;
         });
     }
 

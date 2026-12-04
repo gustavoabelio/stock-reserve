@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "StockReserve",
-    "description": "API local em memória. Preencha adminPassword. Execute Fluxo principal em ordem em uma aplicação recém-iniciada. Para cadastrar e autenticar o operador, preencha operadorPassword com 12 a 64 caracteres. Login salva o token automaticamente.",
+    "description": "API local com MySQL 8.4. Preencha adminPassword. Execute Fluxo principal em ordem. Os dados persistem entre reinícios; para repetir cadastros, use e-mails e SKUs ainda não utilizados. Para cadastrar e autenticar o operador, preencha operadorPassword com 12 a 64 caracteres. Login salva o token automaticamente.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
